@@ -123,6 +123,7 @@ def env_limpo(extra_path=()):
     # versoes TRAVADAS: toda instalacao de biblioteca (aqui e no garantir.py) pega exatamente as versoes testadas
     if TRAVADAS.exists():
         env["PIP_CONSTRAINT"] = str(TRAVADAS)
+    env["HF_HUB_DISABLE_SYMLINKS_WARNING"] = "1"
     if extra_path:
         env["PATH"] = ";".join([str(p) for p in extra_path] + [env.get("PATH", "")])
     return env
