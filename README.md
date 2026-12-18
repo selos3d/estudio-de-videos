@@ -12,6 +12,11 @@ Este repositório tem **só o instalador** (menos de 100 KB). O Estúdio em si �
 4. Digite o **e-mail da compra** e a **chave**.
 5. Espere aparecer **TUDO PRONTO** (uns 15 minutos, depende da internet). O painel abre sozinho no navegador.
 
+**Ou peça à Claude:** abra a pasta extraída no Claude Code e diga *"instala o Estúdio de Vídeos desta pasta"*.
+Ela pede o e-mail e a chave e faz o resto sozinha (as instruções para ela estão em `CLAUDE.md`).
+
+Vem tudo: o painel, todos os estilos e skills de vídeo do Estúdio (também instaladas na Claude), vozes, legenda, Blender e fórmulas.
+
 Para abrir de novo: 2 cliques no atalho **Estúdio de Vídeos** na Área de Trabalho ou no menu Iniciar.
 
 Se a internet cair no meio, aparece **QUASE PRONTO**: é só rodar o INSTALAR-ESTUDIO.bat de novo, ele baixa só o que faltou.
