@@ -29,9 +29,11 @@ Se a internet cair no meio, aparece **QUASE PRONTO**: é só rodar o INSTALAR-ES
 | O Estúdio | servidor da licença, só para chave ativa, cada arquivo conferido + lista assinada |
 | Bibliotecas Python | PyPI, nas versões exatas testadas (`instalador/bibliotecas-travadas.txt`) |
 | Node.js | nodejs.org (conferido pelo SHASUMS256) |
-| ffmpeg | gyan.dev (conferido pelo sha256 publicado) |
+| ffmpeg | gyan.dev ou, se ele estiver fora do ar, o GitHub do mesmo autor (conferido pelo sha256 publicado) |
+| Visual C++ (só se faltar no Windows) | site oficial da Microsoft (conferida a assinatura da Microsoft) |
 | Blender | download.blender.org (conferido pelo sha256 publicado) |
 | MiKTeX (fórmulas) | miktex.org (versão portátil) |
 
-Não pede administrador, não mexe no PATH nem no registro do Windows. Pode rodar de novo: só baixa o que faltar.
+Não mexe no PATH nem no registro do Windows. Só em Windows recém-formatado, que vem sem o **Visual C++** da Microsoft,
+aparece uma janela do Windows pedindo permissão para instalá-lo: clique **Sim**. Pode rodar de novo: só baixa o que faltar.
 As atualizações chegam sozinhas pelo próprio painel.

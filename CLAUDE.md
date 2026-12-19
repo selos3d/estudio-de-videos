@@ -17,7 +17,8 @@ cmd /c "set ESTUDIO_SEM_PAUSA=1 && INSTALAR-ESTUDIO.bat --email EMAIL_DA_PESSOA 
 ```
 
 - Rode de dentro desta pasta (a que tem o `INSTALAR-ESTUDIO.bat`).
-- Ele não pede administrador e não mexe no PATH nem no registro do Windows.
+- Ele não mexe no PATH nem no registro do Windows. Só em Windows recém-formatado (sem o Visual C++ da Microsoft) aparece
+  uma janela do Windows pedindo permissão para instalar o Visual C++: avise a pessoa para clicar **Sim**.
 - Vá avisando a pessoa do andamento lendo as últimas linhas de `%USERPROFILE%\estudio-instalacao.log`
   (as etapas aparecem como `==> [1/6]`, `==> [2/6]`...).
 
