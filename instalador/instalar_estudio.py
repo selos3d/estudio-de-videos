@@ -20,6 +20,7 @@ import ssl
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.request
 import zipfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -57,20 +58,88 @@ def parar(msg):
     sys.exit(1)
 
 
+CTX_COM_CERTIFI = False
+
+
 def ctx_ssl():
-    global CTX
-    if CTX is None:
+    """Usa a lista de certificados do certifi assim que ele existir (o passo 2 instala no proprio Python).
+    Antes disso usa a do Windows. Nao guarda a do Windows para sempre: Windows recem-formatado vem sem raizes."""
+    global CTX, CTX_COM_CERTIFI
+    if not CTX_COM_CERTIFI:
         try:
+            importlib.invalidate_caches()
             import certifi
-            CTX = ssl.create_default_context(cafile=certifi.where())
+            CTX, CTX_COM_CERTIFI = ssl.create_default_context(cafile=certifi.where()), True
         except ImportError:
-            CTX = ssl.create_default_context()
+            if CTX is None:
+                CTX = ssl.create_default_context()
     return CTX
 
 
-def abrir_url(url, dados=None, headers=None, timeout=120):
-    req = urllib.request.Request(url, data=dados, headers={**UA, **(headers or {})})
-    return urllib.request.urlopen(req, timeout=timeout, context=None if url.startswith("http://") else ctx_ssl())
+def _erro_certificado(e):
+    """Windows recem-formatado: falta certificado raiz no Windows e o Python recusa a conexao.
+    O curl.exe do proprio Windows busca a raiz que falta sozinho, entao usamos ele nesse caso."""
+    base = getattr(e, "reason", e)
+    return isinstance(base, ssl.SSLCertVerificationError) or "CERTIFICATE_VERIFY_FAILED" in str(e)
+
+
+def _curl():
+    c = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "curl.exe"
+    return str(c) if c.exists() else shutil.which("curl")
+
+
+def _curl_args(url, headers):
+    a = [_curl(), "-fsSL", "--retry", "3", "--connect-timeout", "30", "--speed-limit", "1000", "--speed-time", "60"]
+    for k, v in {**UA, **(headers or {})}.items():
+        a += ["-H", f"{k}: {v}"]
+    return a + [url]
+
+
+class _RespCurl:
+    def __init__(self, dados):
+        import io
+        self._b, self.headers = io.BytesIO(dados), {"Content-Length": str(len(dados))}
+
+    def read(self, n=-1):
+        return self._b.read(n)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+def abrir_url(url, dados=None, headers=None, timeout=120, tentativas=3):
+    """Abre a URL. Erro de rede: tenta de novo. Erro de certificado: tenta pelo curl.exe do Windows."""
+    for i in range(tentativas):
+        req = urllib.request.Request(url, data=dados, headers={**UA, **(headers or {})})
+        try:
+            return urllib.request.urlopen(req, timeout=timeout, context=None if url.startswith("http://") else ctx_ssl())
+        except urllib.error.HTTPError:
+            raise
+        except Exception as e:
+            if dados is None and _erro_certificado(e) and _curl():
+                try:
+                    r = subprocess.run(_curl_args(url, headers), capture_output=True, timeout=180)
+                    if r.returncode == 0:
+                        return _RespCurl(r.stdout)
+                except subprocess.TimeoutExpired:
+                    pass
+            if i == tentativas - 1:
+                raise
+            time.sleep(3 * (i + 1))
+
+
+def _baixar_curl(url, parte: Path, headers=None):
+    """Mesmo download, pelo curl.exe do Windows (para arquivo grande, direto no disco)."""
+    if not _curl():
+        return False
+    try:
+        r = subprocess.run(_curl_args(url, headers)[:-1] + ["-o", str(parte), url], capture_output=True, timeout=3600)
+    except subprocess.TimeoutExpired:
+        return False
+    return r.returncode == 0 and parte.exists()
 
 
 def baixar(url, destino: Path, sha=None, headers=None, tentativas=4, mostrar=True):
@@ -99,6 +168,11 @@ def baixar(url, destino: Path, sha=None, headers=None, tentativas=4, mostrar=Tru
             os.replace(parte, destino)
             return True
         except Exception as e:
+            if _erro_certificado(e) and _baixar_curl(url, parte, headers):
+                if not sha or sha256(parte) == sha:
+                    os.replace(parte, destino)
+                    return True
+                e = ValueError("sha256 diferente (curl)")
             if i == tentativas - 1:
                 if mostrar:
                     diz(f"      falhou ({type(e).__name__}: {e})")
@@ -156,6 +230,33 @@ def python_completo():
     if subprocess.run([str(PY), "-I", "-c", "import cryptography, certifi"], capture_output=True).returncode != 0:
         roda([PY, "-I", "-m", "pip", "install", "--disable-pip-version-check", "--no-warn-script-location", "-q",
               "cryptography>=42", "certifi"], "instalar a verificacao de licenca (cryptography)")
+    visual_cpp()
+
+
+VC_REDIST = "https://aka.ms/vs/17/release/vc_redist.x64.exe"   # endereco oficial da Microsoft
+
+
+def visual_cpp():
+    """Windows recem-formatado vem sem o 'Visual C++' da Microsoft (msvcp140.dll etc.). Sem ele a legenda
+    (ctranslate2), o onnxruntime e outras bibliotecas nao abrem. Instala o pacote oficial, so se faltar."""
+    s32 = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32"
+    if all((s32 / d).exists() for d in ("msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140_1.dll")):
+        return
+    diz("   Visual C++ da Microsoft (faltando neste Windows; se aparecer uma janela pedindo permissao, clique SIM)...")
+    exe = APP / "runtime" / "vc_redist.x64.exe"
+    if not baixar(VC_REDIST, exe):
+        parar("nao consegui baixar o Visual C++ do site da Microsoft")
+    assin = subprocess.run(["powershell", "-NoProfile", "-Command",
+                            f"$s=Get-AuthenticodeSignature -LiteralPath '{exe}'; \"$($s.Status)|$($s.SignerCertificate.Subject)\""],
+                           capture_output=True, text=True).stdout.strip()
+    if not (assin.startswith("Valid|") and "O=Microsoft Corporation" in assin):
+        exe.unlink(missing_ok=True)
+        parar(f"o Visual C++ baixado nao tem a assinatura da Microsoft ({assin[:80]})")
+    r = subprocess.run([str(exe), "/install", "/quiet", "/norestart"])
+    exe.unlink(missing_ok=True)
+    if r.returncode not in (0, 1638, 3010):   # 1638 = ja tem versao mais nova; 3010 = pede reiniciar depois
+        parar(f"o Visual C++ nao instalou (codigo {r.returncode}). Se apareceu a janela de permissao, clique SIM "
+              "e rode o INSTALAR-ESTUDIO.bat de novo.")
 
 
 # ------------------------------------------------------------------ 2. licenca
@@ -258,6 +359,19 @@ def venv_e_bibliotecas():
         roda([PY, "-I", "-m", "venv", APP / ".venv"], "criar o ambiente do painel")
     roda([PYV, "-I", "-m", "pip", "install", "--disable-pip-version-check", "--no-warn-script-location",
           "--progress-bar", "off", "-r", APP / "requirements.txt"], "instalar as bibliotecas do painel (PyPI)")
+    certificados_pth()
+
+
+# Uma linha executada toda vez que o Python do Estudio abre: junta a lista de certificados do certifi a do Windows.
+# Windows recem-formatado vem sem varias raizes e o Python (urllib) recusa sites como GitHub e Hugging Face.
+PTH_CERT = ('import os, importlib.util as _u; _c = _u.find_spec("certifi"); '
+            '_c and os.environ.setdefault("SSL_CERT_FILE", os.path.join(os.path.dirname(_c.origin), "cacert.pem"))\n')
+
+
+def certificados_pth():
+    for sp in (PY.parent / "Lib" / "site-packages", APP / ".venv" / "Lib" / "site-packages"):
+        if sp.is_dir():
+            (sp / "estudio-certificados.pth").write_text(PTH_CERT, encoding="utf-8")
 
 
 def node():
@@ -282,12 +396,32 @@ def ffmpeg():
     if (alvo / "bin" / "ffmpeg.exe").exists():
         diz("   ffmpeg ja instalado.")
         return
-    esperado = abrir_url(FFMPEG + ".sha256").read().decode().split()[0].strip()
     z = APP / "ferramentas" / "ffmpeg.zip"
-    diz("   ffmpeg (gyan.dev, conferido pelo sha256 publicado)...")
-    if not baixar(FFMPEG, z, esperado):
-        parar("nao consegui baixar o ffmpeg")
-    extrair_pasta_unica(z, alvo)
+    for nome, fonte in (("gyan.dev", _ffmpeg_gyan), ("GitHub do mesmo autor (GyanD/codexffmpeg)", _ffmpeg_github)):
+        try:
+            url, esperado = fonte()
+        except Exception as e:
+            diz(f"      {nome} nao respondeu ({type(e).__name__}: {e})")
+            continue
+        diz(f"   ffmpeg ({nome}, conferido pelo sha256 publicado)...")
+        if baixar(url, z, esperado):
+            extrair_pasta_unica(z, alvo)
+            return
+    parar("nao consegui baixar o ffmpeg (gyan.dev e GitHub falharam)")
+
+
+def _ffmpeg_gyan():
+    return FFMPEG, abrir_url(FFMPEG + ".sha256").read().decode().split()[0].strip()
+
+
+def _ffmpeg_github():
+    """Mesmo arquivo do gyan.dev, publicado pelo proprio autor no GitHub; o sha256 vem do GitHub."""
+    rel = json.loads(abrir_url("https://api.github.com/repos/GyanD/codexffmpeg/releases/latest",
+                               headers={"Accept": "application/vnd.github+json"}).read())
+    for a in rel.get("assets", []):
+        if a["name"].endswith("-essentials_build.zip") and str(a.get("digest", "")).startswith("sha256:"):
+            return a["browser_download_url"], a["digest"].split(":", 1)[1]
+    raise ValueError("release sem o zip essentials")
 
 
 def extrair_pasta_unica(z: Path, alvo: Path):
