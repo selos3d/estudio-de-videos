@@ -4,6 +4,8 @@ rem So usa programas que ja vem no Windows (curl, tar, certutil). Sem PowerShell
 rem O Python vem do pacote OFICIAL da Python Software Foundation (nuget.org) e e conferido pelo SHA256.
 rem Todo o resto (o Estudio, bibliotecas, Node, ffmpeg) quem baixa e o instalador\instalar_estudio.py.
 setlocal
+rem 21/12: aberto pelo Hermes (Git Bash) o PATH traz o tar/curl do MSYS, que nao entende C:\. Usa sempre os do Windows.
+set "PATH=%SystemRoot%\System32;%SystemRoot%;%SystemRoot%\System32\Wbem;%PATH%"
 chcp 65001 >nul
 title Instalar Estudio de Videos
 cd /d "%~dp0"
