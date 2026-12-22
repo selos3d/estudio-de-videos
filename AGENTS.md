@@ -48,8 +48,9 @@ Os blocos de comando acima não rodam direto no Bash. Faça assim, no seu termin
    ```bash
    cd "$USERPROFILE" && curl -fsSL --retry 3 -o Estudio-Hermes.zip https://github.com/selos3d/estudio-de-videos/releases/latest/download/Estudio-Hermes.zip && mkdir -p Estudio-Hermes && /c/Windows/System32/tar.exe -xf Estudio-Hermes.zip -C Estudio-Hermes && cd Estudio-Hermes && ./LIGAR-HERMES.bat --sem-pausa
    ```
-   Tem que aparecer `HERMES LIGADO`. Avise a pessoa para abrir uma **conversa nova** no Hermes e pedir, por exemplo:
-   "faz um vídeo curto sobre 3 curiosidades do café". Estilos que copiam outro vídeo e o "copiar estilo" precisam da Claude Pro.
+   Tem que aparecer `HERMES LIGADO`. Avise a pessoa para **fechar e abrir o Hermes** e clicar no botão **▶** (na barra de cima,
+   ao lado da engrenagem): o Estúdio abre dentro do Hermes, no painel da direita, e ela usa tudo por ali. Se aparecer
+   "Stay signed in to your sites", é só clicar em "Not now". Estilos que copiam outro vídeo e o "copiar estilo" precisam da Claude Pro.
 
 ## Como saber se deu certo
 
