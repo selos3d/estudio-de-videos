@@ -22,6 +22,29 @@ cmd /c "set ESTUDIO_SEM_PAUSA=1 && INSTALAR-ESTUDIO.bat --email EMAIL_DA_PESSOA 
 - Vá avisando a pessoa do andamento lendo as últimas linhas de `%USERPROFILE%\estudio-instalacao.log`
   (as etapas aparecem como `==> [1/6]`, `==> [2/6]`...).
 
+### Se você é o Hermes (ou só tem Bash / Git Bash)
+
+Os blocos de comando acima não rodam direto no Bash. Faça assim, no seu terminal:
+
+1. Baixar e extrair (pule se a pessoa arrastou a pasta `Estudio-Instalador` para o chat: use essa pasta):
+   ```bash
+   cd "$USERPROFILE" && curl -fsSL --retry 3 -o Estudio-Instalador.zip https://github.com/selos3d/estudio-de-videos/releases/latest/download/Estudio-Instalador.zip && /c/Windows/System32/tar.exe -xf Estudio-Instalador.zip
+   ```
+2. Instalar: rode este comando como **processo em segundo plano do seu terminal** (background, com aviso quando terminar),
+   trocando `EMAIL` e `CHAVE` (e a pasta, se for a que a pessoa arrastou):
+   ```bash
+   cd "$USERPROFILE/Estudio-Instalador" && ESTUDIO_SEM_PAUSA=1 PYTHONUNBUFFERED=1 ./INSTALAR-ESTUDIO.bat --email EMAIL --chave CHAVE --nao-abrir > "$USERPROFILE/estudio-instalacao.log" 2>&1
+   ```
+   Rode o `.bat` exatamente assim (`./INSTALAR-ESTUDIO.bat`), não com `cmd //c` (as aspas se perdem e ele não roda).
+3. Leva de 15 a 30 minutos. **Espere o aviso de que o processo terminou**; não fique lendo o log toda hora (cada leitura
+   gasta um pedido do modelo, e modelos grátis têm limite por dia). Se precisar dizer em que etapa está, leia no máximo
+   uma vez a cada 5 minutos: `tail -3 "$USERPROFILE/estudio-instalacao.log"`.
+4. Quando terminar: `tail -6 "$USERPROFILE/estudio-instalacao.log"` e siga "Como saber se deu certo" abaixo.
+5. Se você parou no meio (limite de uso do modelo) e a pessoa pede para **continuar** depois: rode
+   `tail -6 "$USERPROFILE/estudio-instalacao.log"`. Se já tem `TUDO PRONTO`, siga "Como saber se deu certo" abaixo. Se o log mudou nos últimos
+   2 minutos (`find "$USERPROFILE/estudio-instalacao.log" -mmin -2`), o instalador ainda está rodando: só espere.
+   Senão, rode o passo 2 de novo: ele pula o que já foi instalado e termina o resto.
+
 ## Como saber se deu certo
 
 - No fim do log aparece **`TUDO PRONTO`**: deu certo.
