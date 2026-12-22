@@ -44,6 +44,12 @@ Os blocos de comando acima não rodam direto no Bash. Faça assim, no seu termin
    `tail -6 "$USERPROFILE/estudio-instalacao.log"`. Se já tem `TUDO PRONTO`, siga "Como saber se deu certo" abaixo. Se o log mudou nos últimos
    2 minutos (`find "$USERPROFILE/estudio-instalacao.log" -mmin -2`), o instalador ainda está rodando: só espere.
    Senão, rode o passo 2 de novo: ele pula o que já foi instalado e termina o resto.
+6. Depois do `TUDO PRONTO`, ligue o Estúdio dentro do Hermes (assim a pessoa pede vídeo direto por este chat):
+   ```bash
+   cd "$USERPROFILE" && curl -fsSL --retry 3 -o Estudio-Hermes.zip https://github.com/selos3d/estudio-de-videos/releases/latest/download/Estudio-Hermes.zip && mkdir -p Estudio-Hermes && /c/Windows/System32/tar.exe -xf Estudio-Hermes.zip -C Estudio-Hermes && cd Estudio-Hermes && ./LIGAR-HERMES.bat --sem-pausa
+   ```
+   Tem que aparecer `HERMES LIGADO`. Avise a pessoa para abrir uma **conversa nova** no Hermes e pedir, por exemplo:
+   "faz um vídeo curto sobre 3 curiosidades do café". Estilos que copiam outro vídeo e o "copiar estilo" precisam da Claude Pro.
 
 ## Como saber se deu certo
 
